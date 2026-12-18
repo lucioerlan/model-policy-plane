@@ -1,5 +1,5 @@
 # Replace this reference with an image that you built.
-image: registry.invalid/engineering/model-policy-plane:0.1.0
+image: registry.invalid/engineering/model-policy-plane:0.2.0
 replicas: 3
 audience: inference
 floor: 1
