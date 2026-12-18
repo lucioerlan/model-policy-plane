@@ -72,6 +72,27 @@ func TestShadowAndCutover(t *testing.T) {
 	}
 }
 
+func TestExplicitEmptyCandidateSurvivesEncoding(t *testing.T) {
+	s, key := fixture(t)
+	raw, err := json.Marshal(Bundle{
+		Audience: "inference", Revision: 2, Starts: now, Expires: now.Add(time.Hour),
+		Stable: []Rule{read}, Candidate: []Rule{}, Canary: 100,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Sign(raw, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Install(b, now); err != nil {
+		t.Fatal(err)
+	}
+	if d := s.Load().Evaluate(read, now); d.Allowed || !d.Canary || !d.Diff {
+		t.Fatal(d)
+	}
+}
+
 func TestTrustAndRevision(t *testing.T) {
 	s, key := fixture(t)
 	_, other := fixture(t)

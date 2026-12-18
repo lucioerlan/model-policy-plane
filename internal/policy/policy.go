@@ -103,7 +103,7 @@ type Bundle struct {
 	Starts    time.Time `json:"starts"`
 	Expires   time.Time `json:"expires"`
 	Stable    []Rule    `json:"stable"`
-	Candidate []Rule    `json:"candidate,omitempty"`
+	Candidate []Rule    `json:"candidate,omitzero"` // nil skips comparison, [] compares against deny-all
 	Canary    int       `json:"canary_percent"`
 }
 
