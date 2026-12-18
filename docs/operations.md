@@ -46,3 +46,25 @@ Scrape each replica separately at `/metrics` using a unique job per deployment. 
 | Signing key exposure | Pause traffic, replace the trust anchor and issue a higher revision under a new signer. Roll replicas and verify the old signer is rejected before reopening. |
 
 For planned key rotation, deploy a separate release with new trust and bundle objects, verify it, then switch gateway routing and retire the old release. Each process trusts a single signer. Rotate short-lived TLS certificates with controlled restarts. Coordinate root changes with the gateway fleet.
+
+## Review a signed update
+
+Build the standalone reviewer on the release host. Keep the signing seed offline. Supply two **signed** envelopes and a public key obtained from the deployment trust configuration. Pin the base artifact to the revision currently serving and compare the proposed artifact that will actually ship. Record its checksum in the release manifest.
+
+```sh
+go build -o ./policyreview ./cmd/policyreview
+./policyreview -public-key trust/public.hex -audience inference -floor 41 \
+  -before releases/41/signed.json -after releases/42/signed.json
+```
+
+| Exit | Output | Action |
+| --- | --- | --- |
+| 0 | JSON counts | No new effective grants, unless report-only mode was explicitly requested |
+| 1 | JSON counts | New effective grants require review. Stop automatic promotion |
+| 2 | Diagnostic on stderr | Check trust, revision, validity window, file bounds and arguments |
+
+Use a compiled binary when branching on the exit code. The Go runner can wrap nonzero exits. `-report-only` permits expansion for inspection. Any failed execution, absent summary or unverifiable artifact must block unattended rollout.
+
+The [comparison contract](specs/review.md) uses one clock reading and the same cohort selection as the running authorizer. Both envelopes must be live at that instant. Review again once a future bundle becomes valid. Increasing the rollout percentage can activate dormant grants. Removing a restrictive candidate can reactivate stable grants. The gate counts additions and revocations separately, even when the total number of grants stays constant.
+
+Review the signed source diff privately to identify the precise changes. This aggregate report deliberately omits individual identities and resources. Inspect changes to OPA, certificate issuance, the target registry and classification separately. A passing review cannot attest to the state of running pods. Verify revision convergence and expiry after publication.
