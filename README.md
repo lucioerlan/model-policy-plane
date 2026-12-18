@@ -24,8 +24,23 @@ Use a disposable checkout on Linux with Go 1.25+, OpenSSL 3, GNU date, curl and 
 
 ```sh
 sh examples/bootstrap.sh
+sh examples/review.sh
 go run ./cmd/authorizer -dir .local -audience inference
 ```
+
+The [review step](examples/review.sh) signs a temporary proposal and compares it against revision 1. The serving process keeps revision 1. This is the expected summary for the example.
+
+```json
+{
+  "from": 1,
+  "to": 2,
+  "model_invoke": { "added": 0, "removed": 0, "retained": 1 },
+  "tool_call": { "added": 0, "removed": 1, "retained": 0 },
+  "changed_subjects": 1
+}
+```
+
+The two rule arrays are unchanged. Moving the canary to 100% removes the inventory grant from the router. A [review gate](docs/operations.md#review-a-signed-update) can stop the inverse change before the bundle reaches a pod.
 
 In a second terminal, send both decisions and inspect the shadow counter.
 
