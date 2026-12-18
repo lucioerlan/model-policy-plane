@@ -1,0 +1,24 @@
+# Replace this reference with an image that you built.
+image: registry.invalid/engineering/model-policy-plane:0.1.0
+replicas: 3
+audience: inference
+floor: 1
+tlsSecret: authorizer-tls
+trustConfig: authorizer-trust
+bundleConfig: authorizer-policy
+gatewayNamespace: inference
+monitoringNamespace: monitoring
+resources:
+  requests: {cpu: 100m, memory: 64Mi}
+  limits: {cpu: "1", memory: 192Mi}
+autoscaling:
+  enabled: true
+  maxReplicas: 12
+  targetCPU: 65
+opa:
+  enabled: false
+  image: openpolicyagent/opa:1.23.2
+  config: authorizer-rego
+  resources:
+    requests: {cpu: 100m, memory: 96Mi}
+    limits: {cpu: "1", memory: 256Mi}

@@ -1,0 +1,7 @@
+*
+!internal
+!internal/**
+!cmd
+!cmd/authorizer
+!cmd/authorizer/**
+!go.mod

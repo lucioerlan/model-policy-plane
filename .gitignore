@@ -1,0 +1,11 @@
+/.local/
+*.key
+*.crt
+*.pem
+*.csr
+*.srl
+*.seed
+signed.json
+.env*
+/authorizer
+/policyctl

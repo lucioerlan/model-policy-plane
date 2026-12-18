@@ -1,0 +1,27 @@
+groups:
+  - name: model-policy-plane
+    rules:
+      - alert: PolicyRenewalDue
+        expr: mpp_policy_ttl_seconds < 900
+        for: 1m
+        labels: {severity: page}
+        annotations:
+          summary: "Renew the signed bundle before decisions stop"
+      - alert: PolicyProjectionRejected
+        expr: increase(mpp_rejected_reloads_total[2m]) > 3
+        for: 1m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Check audience, signer, clock and revision floor"
+      - alert: PolicyReplicaSkew
+        expr: max by (job) (mpp_policy_revision) != min by (job) (mpp_policy_revision)
+        for: 3m
+        labels: {severity: page}
+        annotations:
+          summary: "Policy revisions disagree across replicas"
+      - alert: PolicyUnavailable
+        expr: sum by (job) (rate(mpp_decisions_total{outcome="unavailable"}[2m])) > 0
+        for: 1m
+        labels: {severity: page}
+        annotations:
+          summary: "Check admission slots, gate health and expiration"

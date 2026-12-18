@@ -1,0 +1,6 @@
+apiVersion: v2
+name: model-policy-plane
+description: Signed workload authorization for model and tool calls
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

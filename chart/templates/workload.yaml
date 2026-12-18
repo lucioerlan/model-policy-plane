@@ -1,0 +1,109 @@
+{{- if lt (int .Values.replicas) 2 }}{{ fail "provide at least two replicas" }}{{ end }}
+{{- if and .Values.autoscaling.enabled (lt (int .Values.autoscaling.maxReplicas) (int .Values.replicas)) }}{{ fail "maxReplicas below replicas" }}{{ end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicas }}
+  {{- end }}
+  minReadySeconds: 5
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "plane.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "plane.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "plane.labels" . | nindent 14 }}
+      containers:
+        - name: plane
+          image: {{ .Values.image | quote }}
+          securityContext:
+            {{- include "plane.security" . | nindent 12 }}
+          args:
+            - "-bind=0.0.0.0"
+            - "-audience={{ .Values.audience }}"
+            - "-floor={{ .Values.floor }}"
+            {{- if .Values.opa.enabled }}
+            - "-opa"
+            {{- end }}
+          env:
+            - name: GOMEMLIMIT
+              value: 128MiB
+          ports:
+            - name: https
+              containerPort: 8443
+            - name: admin
+              containerPort: 9090
+          readinessProbe:
+            httpGet: {path: /ready, port: admin}
+            periodSeconds: 3
+            failureThreshold: 1
+          livenessProbe:
+            httpGet: {path: /live, port: admin}
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tls, mountPath: /policy/tls, readOnly: true}
+            - {name: trust, mountPath: /policy/trust, readOnly: true}
+            - {name: bundle, mountPath: /policy/bundle, readOnly: true}
+        {{- if .Values.opa.enabled }}
+        - name: opa
+          image: {{ .Values.opa.image | quote }}
+          args: ["run", "--server", "--addr=127.0.0.1:8181", "--diagnostic-addr=0.0.0.0:8282", "--disable-telemetry", "/rules"]
+          securityContext:
+            {{- include "plane.security" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.opa.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: {path: /health, port: 8282}
+          volumeMounts:
+            - {name: rules, mountPath: /rules, readOnly: true}
+        {{- end }}
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ .Values.tlsSecret | quote }}
+            defaultMode: 0440
+        - name: bundle
+          configMap:
+            name: {{ .Values.bundleConfig | quote }}
+        - name: trust
+          configMap:
+            name: {{ .Values.trustConfig | quote }}
+        {{- if .Values.opa.enabled }}
+        - name: rules
+          configMap:
+            name: {{ .Values.opa.config | quote }}
+        {{- end }}
